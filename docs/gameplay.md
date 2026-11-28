@@ -81,7 +81,12 @@ The interface is in English by default. Switch to Japanese with `l` on the title
 | `kitty`, `sixel`, `iterm2` | Use that protocol regardless of the terminal's answer, also inside tmux or GNU screen. The size of one cell in pixels is still asked for; images stay off when standard input or output is not a terminal or that size cannot be found |
 | `off` | Never use images |
 
-For now the board and every screen are drawn with text whichever protocol is chosen; the detection result is only kept for the image drawing planned for later versions. `rs-gomoku graphics` prints the chosen protocol, the cell size in pixels and why it was chosen, together with `TERM`, `TERM_PROGRAM` and whether tmux, screen or SSH is in use, and shows a test image when images are available (press any key to go back). `replay --print` never queries the terminal. With kitty, images are removed when the game exits, including on `Ctrl-C` or a crash.
+When images can be used, the board and the title logo are drawn as images:
+
+- **Board**: the grid of intersections becomes one image of a wood board with grid lines and star points (the centre point and the four corner points on 15 × 15; the points follow the board size). Stones are true circles with a highlight and a soft shadow, and grow from a small stone when placed. The last move has a small dot of the other colour in the middle of the stone. The selected intersection has blue corner brackets, hinted points a green diamond outline, and evaluation candidates a small filled diamond in their evaluation colour. A win is shown by a red line through the centres of the five stones and red rims on those stones; the image does not flash. The column and row labels, the frame and the board title stay text. Game over and replays use the same image.
+- **Title logo**: “GOMOKU” in a built-in stroke font with a soft glow, between a black and a white stone, in the same two rows as the text logo. The subtitle stays text. The logo does not move. When the terminal is too narrow for it, the text logo is used.
+
+With `--graphics off`, or when images cannot be used, everything is drawn with text as before. `rs-gomoku graphics` prints the chosen protocol, the cell size in pixels and why it was chosen, together with `TERM`, `TERM_PROGRAM` and whether tmux, screen or SSH is in use, and shows a test image when images are available (press any key to go back). `replay --print` never queries the terminal. With kitty, images are removed when the game exits, including on `Ctrl-C` or a crash.
 
 ## Terminal requirements
 

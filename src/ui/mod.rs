@@ -1,4 +1,10 @@
 //! ratatui による五目盤，状態パネル，アニメーションの描画．
+//!
+//! 端末が画像を出せるときは，盤の交点の格子（[`board_image`]）とタイトルロゴ（[`title_image`]）を画像で描く．
+//! 画像を使わないとき（`--graphics off`・テストの `TestBackend`）は文字で描く．
+
+pub mod board_image;
+pub mod title_image;
 
 use ratatui::{
     Frame,
@@ -8,6 +14,7 @@ use ratatui::{
     text::{Line, Span},
     widgets::{Block, BorderType, Clear, Paragraph, Wrap},
 };
+use term_graphics::image_cache::{ImageRegions, place_image};
 
 use crate::app::{App, Screen};
 use crate::build_info;
@@ -92,12 +99,15 @@ pub fn draw(frame: &mut Frame, app: &App) {
         return;
     }
 
-    match app.screen {
+    let image_area = match app.screen {
         Screen::Title => draw_title(frame, app, area),
-        Screen::About => draw_about(frame, app, area),
+        Screen::About => {
+            draw_about(frame, app, area);
+            None
+        }
         Screen::Playing | Screen::GameOver => draw_game(frame, app, area),
-    }
-    draw_particles(frame.buffer_mut(), app, area);
+    };
+    draw_particles(frame.buffer_mut(), app, area, &ImageRegions::from(image_area));
     if app.screen == Screen::GameOver {
         let [_, middle, _] = Layout::vertical([Constraint::Length(3), Constraint::Fill(1), Constraint::Length(4)]).areas(area);
         let [_, side] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(34)]).areas(middle);
@@ -106,14 +116,32 @@ pub fn draw(frame: &mut Frame, app: &App) {
     }
 }
 
-fn draw_title(frame: &mut Frame, app: &App, area: Rect) {
-    let logo = vec![
-        Line::styled("● ○ ● ○ ●", fg(TEAL).add_modifier(Modifier::BOLD)),
-        Line::styled("rs-gomoku", fg(ACCENT).add_modifier(Modifier::BOLD)),
-        Line::styled(Msg::TitleSubtitle.text(app.lang), fg(DIM)),
-    ];
+/// 画像を使えるか（画像方式が決まっていて，1 セルの画素数が分かっている）．
+fn graphics_enabled(app: &App) -> bool {
+    app.graphics.mode != crate::graphics::GraphicsMode::Off && app.graphics.cell_pixels.is_some()
+}
+
+/// タイトル画面を描く．ロゴを画像で描いたときはその領域を返す．
+fn draw_title(frame: &mut Frame, app: &App, area: Rect) -> Option<Rect> {
     let logo_area = Rect::new(area.x, area.y, area.width, 9.min(area.height));
-    frame.render_widget(Paragraph::new(logo).alignment(Alignment::Center), centered(logo_area, 70, 5));
+    let logo_text = centered(logo_area, 70, 5);
+    // 文字のロゴの 2 行（石の行と `rs-gomoku` の行）．画像を置けるときはここに置く．
+    let logo_rows = Rect::new(area.x, logo_text.y, area.width, 2.min(logo_text.height));
+    let logo_image = draw_title_image(frame, app, logo_rows);
+    if logo_image.is_some() {
+        let subtitle = Rect::new(logo_text.x, logo_text.y + 2, logo_text.width, logo_text.height.saturating_sub(2).min(1));
+        frame.render_widget(
+            Paragraph::new(Line::styled(Msg::TitleSubtitle.text(app.lang), fg(DIM))).alignment(Alignment::Center),
+            subtitle,
+        );
+    } else {
+        let logo = vec![
+            Line::styled("● ○ ● ○ ●", fg(TEAL).add_modifier(Modifier::BOLD)),
+            Line::styled("rs-gomoku", fg(ACCENT).add_modifier(Modifier::BOLD)),
+            Line::styled(Msg::TitleSubtitle.text(app.lang), fg(DIM)),
+        ];
+        frame.render_widget(Paragraph::new(logo).alignment(Alignment::Center), logo_text);
+    }
 
     let first = app.lang.first_player(app.first.label(app.lang), Stone::Black.label(app.lang));
     let rows = vec![
@@ -146,6 +174,18 @@ fn draw_title(frame: &mut Frame, app: &App, area: Rect) {
         Paragraph::new(Span::styled(build_info::short_version(), fg(DIM))).alignment(Alignment::Right),
         Rect::new(area.x, area.bottom().saturating_sub(1), area.width.saturating_sub(1), 1),
     );
+    logo_image
+}
+
+/// タイトルロゴを画像で置く．画像を使えないときやロゴの領域が足りないときは何もせず `None` を返す（文字のロゴで描く）．
+fn draw_title_image(frame: &mut Frame, app: &App, logo: Rect) -> Option<Rect> {
+    if !graphics_enabled(app) {
+        return None;
+    }
+    let rect = title_image::logo_area(logo)?;
+    let mut cache = app.title_images.borrow_mut();
+    let protocol = cache.protocol(&app.graphics, rect.width, rect.height)?;
+    Some(place_image(frame.buffer_mut(), protocol, rect))
 }
 
 fn draw_about(frame: &mut Frame, app: &App, area: Rect) {
@@ -201,11 +241,12 @@ fn setting_row(button: &str, label: &str, value: &str) -> Line<'static> {
     ])
 }
 
-fn draw_game(frame: &mut Frame, app: &App, area: Rect) {
+/// 対局画面を描く．盤を画像で描いたときはその領域を返す．
+fn draw_game(frame: &mut Frame, app: &App, area: Rect) -> Option<Rect> {
     let [status, middle, help] = Layout::vertical([Constraint::Length(3), Constraint::Fill(1), Constraint::Length(4)]).areas(area);
     draw_status(frame, app, status);
     let [board, side] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(34)]).areas(middle);
-    draw_board(frame, app, board);
+    let board_image = draw_board(frame, app, board);
     if app.screen == Screen::GameOver {
         let [_, log] = game_over_side_areas(side);
         draw_move_log(frame, app, log);
@@ -213,6 +254,7 @@ fn draw_game(frame: &mut Frame, app: &App, area: Rect) {
         draw_side(frame, app, side);
     }
     draw_help(frame, app, help);
+    board_image
 }
 
 fn game_over_side_areas(area: Rect) -> [Rect; 2] {
@@ -255,7 +297,8 @@ fn draw_status(frame: &mut Frame, app: &App, area: Rect) {
     frame.render_widget(Paragraph::new(Line::from(spans)).block(panel("")), area);
 }
 
-fn draw_board(frame: &mut Frame, app: &App, area: Rect) {
+/// 盤を描く．交点の格子を画像で描いたときはその領域を返す（ラベル・枠線・タイトルは文字のまま）．
+fn draw_board(frame: &mut Frame, app: &App, area: Rect) -> Option<Rect> {
     let board_width = app.game.size as u16 * 3 + 5;
     let board_height = app.game.size as u16 + 3;
     let board = centered(area, board_width, board_height);
@@ -278,6 +321,35 @@ fn draw_board(frame: &mut Frame, app: &App, area: Rect) {
     }
     for row in 0..app.game.size {
         buffer.set_string(board.x + 1, origin_y + row as u16, format!("{:>2}", row + 1), fg(BOARD_LABEL));
+    }
+
+    let image = draw_board_image(frame, app, board, origin_x, origin_y);
+    if image.is_none() {
+        draw_board_text(frame.buffer_mut(), app, origin_x, origin_y);
+    }
+    image
+}
+
+/// 交点の格子を画像で置く．画像を使えないときや枠の中に収まらないときは何もせず `None` を返す（文字で描く）．
+fn draw_board_image(frame: &mut Frame, app: &App, board: Rect, origin_x: u16, origin_y: u16) -> Option<Rect> {
+    if !graphics_enabled(app) {
+        return None;
+    }
+    let rect = board_image::image_rect(origin_x, origin_y, app.game.size);
+    // 枠線の内側（ラベルの右・下）に収まらないときは文字で描く．
+    let inner = Rect::new(board.x + 3, board.y + 2, board.width.saturating_sub(4), board.height.saturating_sub(3));
+    if rect.x < inner.x || rect.right() > inner.right() || rect.y < inner.y || rect.bottom() > inner.bottom() {
+        return None;
+    }
+    let scene = board_image::BoardScene::from_app(app);
+    let mut cache = app.board_images.borrow_mut();
+    let protocol = cache.protocol(&app.graphics, &scene)?;
+    Some(place_image(frame.buffer_mut(), protocol, rect))
+}
+
+/// 文字で交点の格子と石・印を描く．
+fn draw_board_text(buffer: &mut Buffer, app: &App, origin_x: u16, origin_y: u16) {
+    for row in 0..app.game.size {
         for column in 0..app.game.size {
             let x = origin_x + column as u16 * 3;
             let y = origin_y + row as u16;
@@ -547,14 +619,15 @@ fn help_line(items: &[(&str, Msg)], lang: Lang) -> Line<'static> {
     Line::from(spans)
 }
 
-fn draw_particles(buffer: &mut Buffer, app: &App, area: Rect) {
+/// 紙吹雪などを描く．画像を置いた領域（`images`）には書かない．
+fn draw_particles(buffer: &mut Buffer, app: &App, area: Rect, images: &ImageRegions) {
     for particle in &app.particles {
         if !(0.0..1.0).contains(&particle.x) || !(0.0..1.0).contains(&particle.y) {
             continue;
         }
         let x = area.x + (particle.x * f32::from(area.width)) as u16;
         let y = area.y + (particle.y * f32::from(area.height)) as u16;
-        if x < area.right() && y < area.bottom() {
+        if x < area.right() && y < area.bottom() && !images.covers(ratatui::layout::Position::new(x, y)) {
             buffer[(x, y)].set_char(particle.glyph).set_fg(c(particle.color));
         }
     }

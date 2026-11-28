@@ -36,5 +36,8 @@ mod regression;
 #[path = "all/search.rs"]
 mod search;
 
+#[path = "all/ui_images.rs"]
+mod ui_images;
+
 #[path = "all/ui_regression.rs"]
 mod ui_regression;

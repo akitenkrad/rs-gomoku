@@ -25,7 +25,9 @@ rs-gomoku は Rust edition 2024 で，描画に [ratatui](https://ratatui.rs)，
 | `src/record.rs` | `.gmkrec` 棋譜の読み書きと，任意の手数の局面の再構成 |
 | `src/i18n.rs` | 画面に出るすべての文言の英語と日本語 |
 | `src/app.rs` | 画面遷移（タイトル・About・対局），入力，通常モードとリプレイモード，バックグラウンド分析，アニメーション，セッション戦績，紙吹雪と雨 |
-| `src/ui.rs` | 描画（About 画面とタイトル画面のバージョンを含む）と，盤のサイズに応じた必要端末サイズの計算 |
+| `src/ui/mod.rs` | 描画（About 画面とタイトル画面のバージョンを含む）と，盤のサイズに応じた必要端末サイズの計算．端末が画像を出せるときは下の画像を使い，出せないときは文字で描く |
+| `src/ui/board_image.rs` | 交点の格子を 1 枚の画像に描く: 木目の盤と格子線・星（盤の大きさと 1 セルの画素数ごとに 1 回だけ描く），光沢と弱い影のある石，置く途中で大きくなる石，最後の一手の点，選択・ヒント・評価の候補の印，勝ちの線．盤の状態・大きさ・選択・ヒント・表示中の評価の候補・勝ちのセル・最後の一手・量子化した置く進み・1 セルの画素数を鍵にキャッシュする |
+| `src/ui/title_image.rs` | «GOMOKU» のタイトルロゴを term-graphics の線画フォントで 1 枚の画像に描く（左右に黒・白の石）．1 セルの画素数とセル数を鍵にキャッシュする |
 | `src/build_info.rs` | タイトル画面と About 画面に出す版の文字列 `v0.1.0 (abc1234)` |
 | `src/graphics.rs` | [term-graphics](https://github.com/akitenkrad/rs-term-graphics) の画像方式の判定を再エクスポートする．判定理由の文言は `i18n.rs` が持つ |
 
@@ -35,7 +37,9 @@ CPU・ヒント・評価パネルの探索は別スレッドで動きます．�
 
 ```sh
 cargo test                              # unit and integration tests
-cargo test -- --ignored --nocapture     # text dump of the screens and a full game against the CPU
+cargo test -- --ignored --nocapture     # text dump of the screens, a full game against the CPU, image timing and PNG export
+UI_IMAGE_PNG_DIR=/tmp/gomoku cargo test --lib -- --ignored --nocapture png   # write the board and logo images as PNG
+cargo test --release -- --ignored --nocapture board_image                    # board image build time (under 2 ms)
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
@@ -54,3 +58,4 @@ cargo fmt --check
 | `about.rs` | About 画面の開閉，両言語で文言が 80 × 24 に収まること，タイトル画面の `a About` とバージョン |
 | `graphics.rs` | 埋め込んだバージョン，画像方式の判定結果をアプリが持つこと，判定理由の文言，端末なしでの `graphics` |
 | `ui_regression.rs` | タイトル・対局中・終局・リプレイの 90 × 27 の文字の画面が，画像対応の前に記録した `tests/all/ui_baseline/` と一致すること（タイトルは `a About` と版の行だけ違ってよい） |
+| `ui_images.rs` | 画像を使うとき，盤とロゴの画像の領域に文字の格子・石・印・紙吹雪を書かないこと．ラベル・枠線・盤のタイトル・右の欄・副題は文字のままで変わらないこと．終局（明滅しない）とリプレイも画像で描くこと．画像は鍵が変わったときだけ作り直すこと |

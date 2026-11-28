@@ -1,5 +1,6 @@
 //! 画面遷移，入力，非同期 CPU 探索，アニメーションの状態管理．
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -12,6 +13,8 @@ use crate::graphics::{GraphicsDetection, TerminalPixelSize, update_cell_pixels};
 use crate::i18n::{Lang, Msg};
 use crate::record::{Record, to_text};
 use crate::search::{self, Evaluation};
+use crate::ui::board_image::BoardImageCache;
+use crate::ui::title_image::TitleImageCache;
 
 const CPU_THINK: Duration = Duration::from_millis(300);
 const CPU_SHOW: Duration = Duration::from_millis(350);
@@ -112,8 +115,12 @@ pub struct App {
     pub display_outcome: Option<Outcome>,
     pub stats: Stats,
     pub should_quit: bool,
-    /// 端末画像方式の判定結果．段 1 では表示に使わず，持っておくだけ．
+    /// 端末画像方式の判定結果．画像を使えるときは盤の交点の格子とタイトルロゴを画像で描く．
     pub graphics: GraphicsDetection,
+    /// 盤の画像と protocol のキャッシュ（描画は `&App` で行うので `RefCell`）．
+    pub board_images: RefCell<BoardImageCache>,
+    /// タイトルロゴの画像と protocol のキャッシュ．
+    pub title_images: RefCell<TitleImageCache>,
     record_dir: PathBuf,
     rng: Rng,
     game_id: u64,
@@ -155,6 +162,8 @@ impl App {
             stats: Stats::default(),
             should_quit: false,
             graphics: GraphicsDetection::default(),
+            board_images: RefCell::new(BoardImageCache::new()),
+            title_images: RefCell::new(TitleImageCache::new()),
             record_dir: PathBuf::from("."),
             rng: Rng::seeded(),
             game_id: 0,
@@ -194,11 +203,16 @@ impl App {
     /// 起動時の画像方式の判定結果を受け取る．
     pub fn set_graphics_detection(&mut self, detection: GraphicsDetection) {
         self.graphics = detection;
+        self.board_images.get_mut().clear();
+        self.title_images.get_mut().clear();
     }
 
     /// 端末の大きさが変わったときに，1 セルの画素数を求め直す．
     pub fn update_graphics_cell_pixels(&mut self, size: TerminalPixelSize) {
         self.graphics.cell_pixels = update_cell_pixels(self.graphics.cell_pixels, size);
+        // 端末の大きさか 1 セルの画素数が変わったので，盤とロゴの画像を作り直す．
+        self.board_images.get_mut().clear();
+        self.title_images.get_mut().clear();
     }
 
     pub fn replay(&self) -> Option<&ReplayState> {
