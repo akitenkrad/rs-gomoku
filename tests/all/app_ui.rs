@@ -204,7 +204,7 @@ fn find_text_position(buffer: &Buffer, text: &str) -> Option<(u16, u16)> {
 }
 
 #[test]
-fn game_over_result_starts_at_side_top_and_move_log_keeps_last_move() {
+fn game_over_result_fills_the_side_column_and_hides_the_move_log() {
     for lang in [Lang::En, Lang::Ja] {
         for replay in [false, true] {
             let mut app = if replay {
@@ -212,19 +212,7 @@ fn game_over_result_starts_at_side_top_and_move_log_keeps_last_move() {
                 app.on_key(key(KeyCode::End));
                 app
             } else {
-                let mut app = winning_app(lang);
-                app.log = vec![
-                    (Side::Human, Stone::Black, 0),
-                    (Side::Cpu, Stone::White, 9),
-                    (Side::Human, Stone::Black, 1),
-                    (Side::Cpu, Stone::White, 10),
-                    (Side::Human, Stone::Black, 2),
-                    (Side::Cpu, Stone::White, 11),
-                    (Side::Human, Stone::Black, 3),
-                    (Side::Cpu, Stone::White, 12),
-                    (Side::Human, Stone::Black, 4),
-                ];
-                app
+                winning_app(lang)
             };
             app.frame = 0;
 
@@ -233,15 +221,24 @@ fn game_over_result_starts_at_side_top_and_move_log_keeps_last_move() {
             let screen = buffer_text(&buffer);
             let (result_x, result_y) =
                 find_text_position(&buffer, Msg::Result.text(lang)).unwrap_or_else(|| panic!("result title missing:\n{screen}"));
-            let (log_x, log_y) = find_text_position(&buffer, Msg::MoveLog.text(lang)).unwrap_or_else(|| panic!("move log missing:\n{screen}"));
 
             assert!(result_x >= width - 34, "result panel overlaps board:\n{screen}");
             assert_eq!(result_y, 3, "result panel must start at the side-column top:\n{screen}");
-            assert!(log_x >= width - 34 && log_y > result_y, "move log must fill below result:\n{screen}");
-            assert!(
-                screen.contains(&format!("{} {} e1", app.side_name(Side::Human), Stone::Black.label(lang))),
-                "last move missing from game-over log:\n{screen}"
+            // 結果の枠は右の列全体（操作の行のすぐ上まで）．終局中は手の記録・情報の枠を出さない．
+            assert_eq!(
+                buffer[(width - 34, height - 5)].symbol(),
+                "╰",
+                "result panel must reach the help row:\n{screen}"
             );
+            assert!(
+                find_text_position(&buffer, Msg::MoveLog.text(lang)).is_none(),
+                "move log must be hidden:\n{screen}"
+            );
+            assert!(
+                find_text_position(&buffer, Msg::Status.text(lang)).is_none(),
+                "status must be hidden:\n{screen}"
+            );
+            assert!(screen.contains(&lang.moves_count(9)), "{screen}");
         }
     }
 }
@@ -321,10 +318,14 @@ fn game_over_result_is_in_side_column_and_winning_line_remains_visible() {
             let expected_headline = lang.winner("Alice");
             if replay {
                 assert!(screen.contains(&expected_headline), "{screen}");
-                assert!(screen.contains(Msg::ReplayBackQuit.text(lang)), "{screen}");
+                for item in [Msg::BackOne, Msg::Beginning, Msg::Title, Msg::Quit] {
+                    assert!(screen.contains(item.text(lang)), "{item:?}\n{screen}");
+                }
             } else {
                 assert!(screen.contains(Msg::HumanWins.text(lang)), "{screen}");
-                assert!(screen.contains(Msg::NewGameSave.text(lang)), "{screen}");
+                for item in [Msg::NewGame, Msg::Save, Msg::Title, Msg::Quit] {
+                    assert!(screen.contains(item.text(lang)), "{item:?}\n{screen}");
+                }
             }
             assert!(screen.contains(&lang.moves_count(9)), "{screen}");
         }

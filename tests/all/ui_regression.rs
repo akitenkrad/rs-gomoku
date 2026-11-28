@@ -126,6 +126,8 @@ pub(crate) fn baseline_screens(lang: Lang) -> [(&'static str, App); 4] {
     game_over.screen = Screen::GameOver;
     game_over.message = Msg::HumanWins.text(lang).into();
     game_over.stats.wins = 1;
+    // 結果の枠の推定の帯はこの場で求める（別スレッドを待たない）．
+    game_over.compute_result_trail_now();
 
     // リプレイ: `→` は着手のアニメーション（実時間）を始めるので，`End` と `←` で途中の局面へ移る．
     let mut replay = App::new_replay(replay_record(), Duration::from_millis(1_500), true, false, lang);

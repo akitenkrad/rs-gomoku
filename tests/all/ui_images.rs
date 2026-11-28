@@ -15,7 +15,7 @@ use rs_gomoku::graphics::{CellPixels, GraphicsDetection, GraphicsMode, GraphicsR
 use rs_gomoku::i18n::{Lang, Msg};
 use rs_gomoku::search::Evaluation;
 use rs_gomoku::ui::board_image::board_cells;
-use rs_gomoku::ui::{draw, minimum_terminal_size};
+use rs_gomoku::ui::{draw, minimum_terminal_size, result_area};
 
 use super::ui_regression::{BASELINE_HEIGHT, BASELINE_WIDTH, baseline_screens, render_at as render_text};
 
@@ -60,10 +60,15 @@ fn text_board_cells(buffer: &Buffer, rect: Rect) -> usize {
 
 /// 領域の外のセルの字がすべて同じか．
 fn same_outside(image: &Buffer, text: &Buffer, rect: Rect) -> Result<(), String> {
+    same_outside_all(image, text, &[rect])
+}
+
+/// どの領域にも入らないセルの字がすべて同じか．
+fn same_outside_all(image: &Buffer, text: &Buffer, rects: &[Rect]) -> Result<(), String> {
     let area = text.area;
     for y in 0..area.height {
         for x in 0..area.width {
-            if rect.contains((x, y).into()) {
+            if rects.iter().any(|rect| rect.contains((x, y).into())) {
                 continue;
             }
             if image[(x, y)].symbol() != text[(x, y)].symbol() {
@@ -148,7 +153,13 @@ fn baseline_screens_without_images_are_unchanged_and_with_images_keep_the_text_o
             let image = render_buffer(&app, BASELINE_WIDTH, BASELINE_HEIGHT);
             let rect = image_rect(BASELINE_WIDTH, BASELINE_HEIGHT, DEFAULT_BOARD_SIZE);
             assert_eq!(text_board_cells(&image, rect), 0, "{lang:?} {name}");
-            same_outside(&image, &text, rect).unwrap_or_else(|error| panic!("{lang:?} {name}: {error}"));
+            // 終局の結果の枠（右の列全体）は縮図と帯の画像を置くので，文字の描画と比べるのは枠の外だけ．
+            let result = if name == "game_over" {
+                result_area(Rect::new(0, 0, BASELINE_WIDTH, BASELINE_HEIGHT))
+            } else {
+                Rect::default()
+            };
+            same_outside_all(&image, &text, &[rect, result]).unwrap_or_else(|error| panic!("{lang:?} {name}: {error}"));
             assert_eq!(app.board_images.borrow().build_count(), 1, "{lang:?} {name}");
         }
     }
@@ -203,10 +214,12 @@ fn game_over_does_not_flash_and_replay_draws_the_board_as_an_image() {
             assert_eq!(text_board_cells(&buffer, rect), 0, "{lang:?}");
         }
         assert_eq!(game_over.board_images.borrow().build_count(), 1, "the winning line must not flash");
-        // 結果の欄（勝ちの見出し）や右の欄は文字の描画と同じ．
+        // 盤と結果の枠の外は文字の描画と同じ．結果の枠の見出しは画像を使っても文字で出る．
         game_over.frame = 0;
         let buffer = render_buffer(&game_over, BASELINE_WIDTH, BASELINE_HEIGHT);
-        same_outside(&buffer, &text_buffer, rect).unwrap_or_else(|error| panic!("{lang:?}: {error}"));
+        let result = result_area(Rect::new(0, 0, BASELINE_WIDTH, BASELINE_HEIGHT));
+        same_outside_all(&buffer, &text_buffer, &[rect, result]).unwrap_or_else(|error| panic!("{lang:?}: {error}"));
+        assert!(render_text(&game_over, BASELINE_WIDTH, BASELINE_HEIGHT).contains(Msg::HumanWins.text(lang)));
 
         graphics_on(&mut replay);
         let buffer = render_buffer(&replay, BASELINE_WIDTH, BASELINE_HEIGHT);

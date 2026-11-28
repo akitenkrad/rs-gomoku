@@ -41,3 +41,15 @@ mod ui_images;
 
 #[path = "all/ui_regression.rs"]
 mod ui_regression;
+
+#[path = "all/analysis.rs"]
+mod analysis;
+
+#[path = "all/result_app.rs"]
+mod result_app;
+
+#[path = "all/result_screen.rs"]
+mod result_screen;
+
+#[path = "all/result_images.rs"]
+mod result_images;

@@ -33,7 +33,7 @@ rs-gomoku graphics                                        # check terminal image
 
 ## ドキュメント
 
-- [遊び方](docs/gameplay.ja.md) — ルール，盤のサイズ，座標，設定，操作
+- [遊び方](docs/gameplay.ja.md) — ルール，盤のサイズ，座標，設定，操作，結果画面（推定の評価の帯）
 - [戦略と探索](docs/strategy.ja.md) — 脅威，四三，CPU の探索
 - [棋譜とリプレイ](docs/replay.ja.md) — `.gmkrec` 形式，リプレイのオプション，録画
 - [開発者向け情報](docs/development.ja.md) — ソース構成とテスト

@@ -31,13 +31,29 @@ If the file cannot be read or contains an error, rs-gomoku prints the problem (w
 | `Space` | Play / pause |
 | `→` / `l` | Step forward one move (with animation) |
 | `←` / `h` | Step back one move |
-| `Home` / `g` | Jump to the start |
-| `End` / `G` | Jump to the end |
+| `g` / `Home` | Jump to the start |
+| `G` / `End` | Jump to the end |
 | `+` / `-` | Faster / slower (250 ms per step) |
 | `e` | Toggle the evaluation panel |
+| `t` | Leave the replay for the title screen |
 | `q` / `Esc` / `Ctrl-C` | Quit |
 
-The status bar shows whether playback is running, the move number (`k/N`) and the current interval. When the last move ends the game, the result panel announces the winner by name or a draw; a record that stops mid-game ends with "End of record" instead.
+The status bar shows whether playback is running, the move number (`k/N`) and the current interval. The help row at the bottom lists `g/G` and `t`.
+
+### The result screen
+
+At the end of the record the right-hand column becomes the result panel, as after a game you play (see [the result screen](gameplay.md#the-result-screen)): the winner by name, a draw, or "End of record" for a record that stops mid-game; the miniature of the final position (with images); a card with the number of moves, the board size and the rule; the estimated evaluation band seen from the **first player** (Black) with blunder marks; the legend and the number of blunders of each named side. The band is computed once on a background thread ("Analyzing…" until it is ready); stepping away from the end drops it, and it is computed again when you come back.
+
+| Key on the result screen | Action |
+|---|---|
+| `←` | Back one move (the side panels come back) |
+| `g` | Jump to the start |
+| `t` | Title screen |
+| `q` | Quit |
+
+### Leaving for the title screen
+
+`t` (in the middle of a replay or on its result screen) leaves replay mode and opens the title screen in normal mode, so `Enter` starts an ordinary game against the CPU. The board size, rule and first player taken from the record are reset to the defaults of a normal start (15 × 15, freestyle, you play first); the stone being placed, the confetti, the result band and an estimate still being computed are dropped. `Esc` and `q` still quit the replay.
 
 ### Text output
 

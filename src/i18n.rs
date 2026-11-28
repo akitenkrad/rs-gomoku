@@ -127,6 +127,27 @@ impl Lang {
         format!("{} {turns}", result.text(self))
     }
 
+    /// 結果のカードの 1 行（«項目 値»）．
+    pub fn card_item(self, label: &str, value: &str) -> String {
+        format!("{label} {value}")
+    }
+
+    /// 結果のカードのセッション戦績（短い形）．
+    pub fn compact_stats(self, wins: u32, losses: u32, draws: u32) -> String {
+        match self {
+            Self::En => format!("W{wins} L{losses} D{draws}"),
+            Self::Ja => format!("{wins}勝 {losses}敗 {draws}分"),
+        }
+    }
+
+    /// 結果のカードのヒントを使った回数．
+    pub fn hints_used(self, count: u32) -> String {
+        match self {
+            Self::En => format!("{} {count}", Msg::HintsUsed.text(self)),
+            Self::Ja => format!("{} {count} 回", Msg::HintsUsed.text(self)),
+        }
+    }
+
     pub fn moves_count(self, count: usize) -> String {
         match self {
             Self::En => format!("Moves {count}"),
@@ -229,8 +250,6 @@ pub enum Msg {
     Back,
     End,
     Result,
-    ReplayBackQuit,
-    NewGameSave,
     ResultDraw,
     ResultUnfinished,
     About,
@@ -270,10 +289,20 @@ pub enum Msg {
     No,
     GraphicsDemoHint,
     GraphicsUnavailable,
+    BackOne,
+    Beginning,
+    Analyzing,
+    Estimate,
+    Ahead,
+    Even,
+    Behind,
+    Blunder,
+    Blunders,
+    HintsUsed,
 }
 
 impl Msg {
-    pub const ALL: [Self; 98] = [
+    pub const ALL: [Self; 106] = [
         Self::TitleSubtitle,
         Self::StartGame,
         Self::Difficulty,
@@ -331,8 +360,6 @@ impl Msg {
         Self::Back,
         Self::End,
         Self::Result,
-        Self::ReplayBackQuit,
-        Self::NewGameSave,
         Self::ResultDraw,
         Self::ResultUnfinished,
         Self::About,
@@ -372,6 +399,16 @@ impl Msg {
         Self::No,
         Self::GraphicsDemoHint,
         Self::GraphicsUnavailable,
+        Self::BackOne,
+        Self::Beginning,
+        Self::Analyzing,
+        Self::Estimate,
+        Self::Ahead,
+        Self::Even,
+        Self::Behind,
+        Self::Blunder,
+        Self::Blunders,
+        Self::HintsUsed,
     ];
 
     pub fn text(self, lang: Lang) -> &'static str {
@@ -490,10 +527,6 @@ impl Msg {
             (Self::End, Lang::Ja) => "終了",
             (Self::Result, Lang::En) => "Result",
             (Self::Result, Lang::Ja) => "結果",
-            (Self::ReplayBackQuit, Lang::En) => "← Back   q Quit",
-            (Self::ReplayBackQuit, Lang::Ja) => "← で戻る   q で終了",
-            (Self::NewGameSave, Lang::En) => "Enter New game   s Save",
-            (Self::NewGameSave, Lang::Ja) => "Enter で新規対局   s で保存",
             (Self::ResultDraw, Lang::En) => "Result: draw",
             (Self::ResultDraw, Lang::Ja) => "結果: 引き分け",
             (Self::ResultUnfinished, Lang::En) => "Result: unfinished",
@@ -572,6 +605,26 @@ impl Msg {
             (Self::GraphicsDemoHint, Lang::Ja) => "何かキーを押すと戻ります",
             (Self::GraphicsUnavailable, Lang::En) => "No image is drawn",
             (Self::GraphicsUnavailable, Lang::Ja) => "画像は描きません",
+            (Self::BackOne, Lang::En) => "Back one",
+            (Self::BackOne, Lang::Ja) => "1 手戻る",
+            (Self::Beginning, Lang::En) => "Start",
+            (Self::Beginning, Lang::Ja) => "先頭へ",
+            (Self::Analyzing, Lang::En) => "Analyzing…",
+            (Self::Analyzing, Lang::Ja) => "解析中…",
+            (Self::Estimate, Lang::En) => "estimate:",
+            (Self::Estimate, Lang::Ja) => "推定:",
+            (Self::Ahead, Lang::En) => "ahead",
+            (Self::Ahead, Lang::Ja) => "優勢",
+            (Self::Even, Lang::En) => "even",
+            (Self::Even, Lang::Ja) => "互角",
+            (Self::Behind, Lang::En) => "behind",
+            (Self::Behind, Lang::Ja) => "劣勢",
+            (Self::Blunder, Lang::En) => "blunder",
+            (Self::Blunder, Lang::Ja) => "悪手",
+            (Self::Blunders, Lang::En) => "Blunders",
+            (Self::Blunders, Lang::Ja) => "悪手の数",
+            (Self::HintsUsed, Lang::En) => "Hints",
+            (Self::HintsUsed, Lang::Ja) => "ヒント",
         }
     }
 }

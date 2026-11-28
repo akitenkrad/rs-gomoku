@@ -33,7 +33,7 @@ Press `a` on the title screen to open the About screen (rules, how to read the e
 
 ## Documentation
 
-- [Playing rs-gomoku](docs/gameplay.md) — rules, board size, coordinates, settings and controls
+- [Playing rs-gomoku](docs/gameplay.md) — rules, board size, coordinates, settings, controls and the result screen (with its estimated evaluation band)
 - [Strategy and search](docs/strategy.md) — threats, the four-three, and how the CPU searches
 - [Game records and replay](docs/replay.md) — the `.gmkrec` format, replay options and recording videos
 - [Development](docs/development.md) — source layout and tests

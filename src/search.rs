@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use crate::game::{Game, Outcome, Rule, Stone};
 
 const DIRECTIONS: [(isize, isize); 4] = [(1, 0), (0, 1), (1, 1), (1, -1)];
-const MATE_SCORE: i32 = 10_000_000;
+/// 読み切った勝ち・負けの点数の大きさ．`negamax` は勝ちを `MATE_SCORE - 手数` の点数で返す．
+pub const MATE_SCORE: i32 = 10_000_000;
 const OPPONENT_ATTACK_WEIGHT_PERCENT: i32 = 80;
 
 /// ある候補手を選んだ側から見た評価．
@@ -366,8 +367,16 @@ fn evaluation_rank(evaluation: Evaluation) -> (u8, i32) {
 
 /// 候補手を反復深化で評価し，良い順に返す．
 pub fn evaluate_moves(game: &Game, limits: SearchLimits) -> Vec<(usize, Evaluation)> {
+    evaluate_moves_with_depth(game, limits).0
+}
+
+/// [`evaluate_moves`] と同じ評価に，最後まで終えた反復深化の深さを添えて返す．
+///
+/// 深さが `limits.max_depth` より小さければ，期限で打ち切られている（結果の推定が時間に依存しないことを確かめるのに使う）．
+/// 終局した局面では `(空, 0)` を返す．
+pub fn evaluate_moves_with_depth(game: &Game, limits: SearchLimits) -> (Vec<(usize, Evaluation)>, u8) {
     if game.is_over() {
-        return Vec::new();
+        return (Vec::new(), 0);
     }
     let started = Instant::now();
     let deadline = started.checked_add(limits.time_limit).unwrap_or(started);
@@ -384,6 +393,7 @@ pub fn evaluate_moves(game: &Game, limits: SearchLimits) -> Vec<(usize, Evaluati
         .collect();
 
     // 完了した深さの結果だけを採用するため，期限到達で中途半端な値を混ぜない．
+    let mut completed_depth = 0;
     for depth in 1..=limits.max_depth {
         if Instant::now() >= deadline {
             break;
@@ -415,13 +425,14 @@ pub fn evaluate_moves(game: &Game, limits: SearchLimits) -> Vec<(usize, Evaluati
         }
         if completed {
             evaluations = iteration;
+            completed_depth = depth;
         } else {
             break;
         }
     }
 
     evaluations.sort_by_key(|&(cell, evaluation)| Reverse((evaluation_rank(evaluation), Reverse(cell))));
-    evaluations
+    (evaluations, completed_depth)
 }
 
 /// 最良評価と同値の候補手を盤の読み順で返す．
