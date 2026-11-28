@@ -26,7 +26,10 @@ The terminal needs `3N + 42` columns and about `N + 12` rows for an N × N board
 rs-gomoku                                                 # play on 15 x 15
 rs-gomoku --size 19 --rule standard                       # 19 x 19, exactly five wins
 rs-gomoku replay examples/records/black-wins-15.gmkrec    # replay a game record
+rs-gomoku graphics                                        # check terminal image support
 ```
+
+Press `a` on the title screen to open the About screen (rules, how to read the evaluations and the hint, difficulty levels, controls and version). `--graphics auto|kitty|sixel|iterm2|off` chooses the terminal image protocol (default `auto`); see [gameplay](docs/gameplay.md#terminal-images).
 
 ## Documentation
 

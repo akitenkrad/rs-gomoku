@@ -26,7 +26,10 @@ N × N の盤には，幅 `3N + 42`，高さおよそ `N + 12` の端末が必�
 rs-gomoku                                                 # play on 15 x 15
 rs-gomoku --size 19 --rule standard                       # 19 x 19, exactly five wins
 rs-gomoku replay examples/records/black-wins-15.gmkrec    # replay a game record
+rs-gomoku graphics                                        # check terminal image support
 ```
+
+タイトル画面で `a` を押すと About 画面（ルール，評価とヒントの読み方，難しさの違い，操作，バージョン）が開きます．`--graphics auto|kitty|sixel|iterm2|off` で端末の画像方式を選べます（既定は `auto`）．[遊び方](docs/gameplay.ja.md#端末の画像) を参照してください．
 
 ## ドキュメント
 

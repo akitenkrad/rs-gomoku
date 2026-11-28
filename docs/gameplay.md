@@ -31,8 +31,11 @@ Run `rs-gomoku` (or `cargo run --release`) to open the title screen.
 | `r` | Rule | Freestyle / Standard |
 | `z` | Board size | 9 / 11 / 13 / 15 / 19 |
 | `l` | Language | English / 日本語 |
+| `a` | About screen | One-line summary, rules (fives, overlines under each rule, no forbidden moves, a full board), how to read the evaluation panel and the hint, difficulty levels, controls, version and repository URL. `Esc`, `a` or `q` goes back to the title (`q` does not quit here). It fits in an 80 × 24 terminal whatever the board size |
 | `Enter` / `Space` | Start | |
 | `q` | Quit | |
+
+The bottom-right corner of the title screen shows the version, e.g. `v0.1.0 (abc1234)`: the package version and the short git commit hash of the build (only the version when the hash could not be read at build time).
 
 The same settings are available as options:
 
@@ -67,6 +70,18 @@ Gomoku is too large to solve here, so most moves show a score rather than a prov
 ## Language
 
 The interface is in English by default. Switch to Japanese with `l` on the title screen, or start the game with `--lang ja` (this also works for `replay`).
+
+## Terminal images
+
+`--graphics` chooses the terminal image protocol. It is accepted by the game, by `replay` and by `graphics`.
+
+| Value | Meaning |
+|---|---|
+| `auto` (default) | Query the terminal at start-up and use kitty, iTerm2 or Sixel, in that order, if it supports one. Images stay off inside tmux or GNU screen, when standard input or output is not a terminal, and when the terminal does not answer within two seconds |
+| `kitty`, `sixel`, `iterm2` | Use that protocol regardless of the terminal's answer, also inside tmux or GNU screen. The size of one cell in pixels is still asked for; images stay off when standard input or output is not a terminal or that size cannot be found |
+| `off` | Never use images |
+
+For now the board and every screen are drawn with text whichever protocol is chosen; the detection result is only kept for the image drawing planned for later versions. `rs-gomoku graphics` prints the chosen protocol, the cell size in pixels and why it was chosen, together with `TERM`, `TERM_PROGRAM` and whether tmux, screen or SSH is in use, and shows a test image when images are available (press any key to go back). `replay --print` never queries the terminal. With kitty, images are removed when the game exits, including on `Ctrl-C` or a crash.
 
 ## Terminal requirements
 

@@ -2,7 +2,9 @@
 
 pub mod ai;
 pub mod app;
+pub mod build_info;
 pub mod game;
+pub mod graphics;
 pub mod i18n;
 pub mod record;
 pub mod search;

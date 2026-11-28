@@ -10,4 +10,5 @@ readme = "README.md"
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 ratatui = "0.30"
+term-graphics = { git = "https://github.com/akitenkrad/rs-term-graphics", rev = "d15443944d3bd25c11617b8397b7f5343564469c", features = ["clap"] }
 

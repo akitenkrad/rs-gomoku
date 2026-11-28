@@ -20,6 +20,7 @@ rs-gomoku replay examples/records/black-wins-15.gmkrec
 | `--exit-on-end` | 終局した棋譜の最後まで再生したら，3 秒後に終了 |
 | `--print` | TUI を起動せず，着手と最終盤面をテキストで出力 |
 | `--lang <LANG>` | 表示言語．`en`（既定）か `ja`．`--print` の出力にも効く |
+| `--graphics <MODE>` | 端末の画像方式．`auto`（既定），`kitty`，`sixel`，`iterm2`，`off`（[端末の画像](gameplay.ja.md#端末の画像) を参照）．`--print` は端末に問い合わせないので無視する |
 
 ファイルが読めない場合や棋譜に誤りがある場合は，TUI を起動する前に問題点（行番号付き）を標準エラーに出し，終了コード 1 で終わります．
 
@@ -123,9 +124,9 @@ asciinema rec -c "rs-gomoku replay game.gmkrec --exit-on-end" gomoku.cast
 Output gomoku.gif
 Set Width 1400
 Set Height 800
-Type "rs-gomoku replay game.gmkrec --interval 1000 --exit-on-end"
+Type "rs-gomoku replay game.gmkrec --interval 1000 --exit-on-end --graphics off"
 Enter
 Sleep 30s
 ```
 
-`--exit-on-end` は最終盤面と結果を 3 秒間表示してから終了するので，録画がきれいに終わります．録画しながら手動で 1 手ずつ進めたい場合は，代わりに `--paused` を使ってください．
+`--exit-on-end` は最終盤面と結果を 3 秒間表示してから終了するので，録画がきれいに終わります．VHS では必ず `--graphics off` を付けてください．VHS は画像の問い合わせに Sixel 端末として応答しますが，その録画には画像が映りません．録画しながら手動で 1 手ずつ進めたい場合は，代わりに `--paused` を使ってください．

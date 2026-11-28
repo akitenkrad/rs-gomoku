@@ -1,16 +1,21 @@
 use std::fmt::Write as _;
-use std::io::{self, Read as _, Write as _};
+use std::io::{self, IsTerminal as _, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use clap::{Parser, Subcommand, ValueEnum};
 use ratatui::crossterm::event::{self, Event, KeyEventKind};
+use ratatui::layout::{Alignment, Constraint, Layout, Rect, Size};
+use ratatui::widgets::Paragraph;
 use rs_gomoku::app::App;
 use rs_gomoku::game::{Game, Outcome, Rule, Stone};
-use rs_gomoku::i18n::{Lang, Msg};
+use rs_gomoku::graphics::{self, GraphicsPreference, TerminalPixelSize};
+use rs_gomoku::i18n::{GraphicsReasonText as _, Lang, Msg};
 use rs_gomoku::record::Record;
 use rs_gomoku::{record, ui};
+use term_graphics::image_cache::{ImageCache, place_image};
+use term_graphics::terminal;
 
 const TICK: Duration = Duration::from_millis(33);
 const DEFAULT_REPLAY_INTERVAL_MS: u64 = 1_500;
@@ -49,12 +54,19 @@ struct Cli {
     #[arg(long)]
     record_dir: Option<PathBuf>,
 
+    /// Terminal image protocol.
+    #[arg(long, default_value = "auto", global = true)]
+    graphics: GraphicsPreference,
+
     #[command(subcommand)]
     command: Option<Command>,
 }
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Report terminal graphics support and show a test image when available.
+    Graphics,
+
     /// Replay a .gmkrec game record.
     Replay {
         /// Record file, or - to read from standard input.
@@ -96,7 +108,13 @@ fn execute(cli: Cli) -> Result<(), String> {
             Game::try_new(size, rule, rs_gomoku::game::Side::Human).map_err(|error| error.to_string())?;
             let mut app = App::new(size, rule).with_lang(cli.lang);
             app.set_record_dir(cli.record_dir.unwrap_or_else(|| PathBuf::from(".")));
-            run_tui(app).map_err(|error| error.to_string())
+            run_tui(app, cli.graphics).map_err(|error| error.to_string())
+        }
+        Some(Command::Graphics) => {
+            if cli.size.is_some() || cli.rule.is_some() || cli.record_dir.is_some() {
+                return Err("--size, --rule, and --record-dir cannot be used with graphics".into());
+            }
+            run_graphics_command(cli.graphics, cli.lang).map_err(|error| error.to_string())
         }
         Some(Command::Replay {
             file,
@@ -116,7 +134,8 @@ fn execute(cli: Cli) -> Result<(), String> {
                     .map_err(|error| format!("failed to write replay: {error}"))?;
                 return Ok(());
             }
-            run_tui(App::new_replay(record, Duration::from_millis(interval), paused, exit_on_end, cli.lang)).map_err(|error| error.to_string())
+            let app = App::new_replay(record, Duration::from_millis(interval), paused, exit_on_end, cli.lang);
+            run_tui(app, cli.graphics).map_err(|error| error.to_string())
         }
     }
 }
@@ -188,18 +207,15 @@ fn format_board(game: &Game) -> String {
     output
 }
 
-struct RestoreTerminal;
-
-impl Drop for RestoreTerminal {
-    fn drop(&mut self) {
-        ratatui::restore();
-    }
-}
-
-fn run_tui(app: App) -> io::Result<()> {
-    let mut terminal = ratatui::init();
-    let _restore = RestoreTerminal;
-    run(&mut terminal, app)
+fn run_tui(mut app: App, preference: GraphicsPreference) -> io::Result<()> {
+    let (mut terminal, mut terminal_guard) = terminal::init_terminal()?;
+    // 問い合わせは raw モードに入った後，イベントループが入力を読み始める前に済ませる．
+    let detected = graphics::detect_stdio(preference, None);
+    terminal_guard.set_graphics_mode(detected.result.mode);
+    app.set_graphics_detection(detected.result);
+    let result = run(&mut terminal, app);
+    terminal_guard.restore()?;
+    result
 }
 
 fn run(terminal: &mut ratatui::DefaultTerminal, mut app: App) -> io::Result<()> {
@@ -207,11 +223,22 @@ fn run(terminal: &mut ratatui::DefaultTerminal, mut app: App) -> io::Result<()> 
     while !app.should_quit {
         terminal.draw(|frame| ui::draw(frame, &app))?;
         let timeout = TICK.saturating_sub(last_tick.elapsed());
-        if event::poll(timeout)?
-            && let Event::Key(key) = event::read()?
-            && key.kind == KeyEventKind::Press
-        {
-            app.on_key(key);
+        if event::poll(timeout)? {
+            match event::read()? {
+                Event::Key(key) if key.kind == KeyEventKind::Press => app.on_key(key),
+                Event::Resize(_, _) => {
+                    // 端末の大きさが変わったら，1 セルの画素数を求め直す．
+                    if let Ok(size) = ratatui::crossterm::terminal::window_size() {
+                        app.update_graphics_cell_pixels(TerminalPixelSize {
+                            columns: size.columns,
+                            rows: size.rows,
+                            width: size.width,
+                            height: size.height,
+                        });
+                    }
+                }
+                _ => {}
+            }
         }
         if last_tick.elapsed() >= TICK {
             app.on_tick();
@@ -219,4 +246,120 @@ fn run(terminal: &mut ratatui::DefaultTerminal, mut app: App) -> io::Result<()> 
         }
     }
     Ok(())
+}
+
+fn run_graphics_command(preference: GraphicsPreference, lang: Lang) -> io::Result<()> {
+    if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
+        let detected = graphics::detect_stdio(preference, None);
+        print_graphics_report(&detected, lang);
+        return Ok(());
+    }
+
+    let (mut terminal, mut terminal_guard) = terminal::init_terminal()?;
+    // 問い合わせは raw モードに入った後，このコマンドがキー入力を読む前に済ませる．
+    let detected = graphics::detect_stdio(preference, None);
+    terminal_guard.set_graphics_mode(detected.result.mode);
+    let result = show_graphics_demo(&mut terminal, &detected, lang);
+    terminal_guard.restore()?;
+    print_graphics_report(&detected, lang);
+    result
+}
+
+fn show_graphics_demo(terminal: &mut ratatui::DefaultTerminal, detected: &graphics::RuntimeDetection, lang: Lang) -> io::Result<()> {
+    let size = terminal.size()?;
+    let columns = size.width.saturating_sub(4).clamp(1, 40);
+    let rows = size.height.saturating_sub(8).clamp(1, 12);
+    let mut images = ImageCache::<()>::new(1);
+    let protocol = match images.prepare(&detected.result) {
+        Some(prepared) => images.get_or_build_image((), Size::new(columns, rows), || {
+            graphics::make_demo_image(prepared.cell_pixels, columns, rows)
+        }),
+        None => None,
+    };
+
+    loop {
+        terminal.draw(|frame| {
+            let [report, demo, hint] = Layout::vertical([Constraint::Length(4), Constraint::Fill(1), Constraint::Length(1)]).areas(frame.area());
+            frame.render_widget(Paragraph::new(graphics_report_lines(detected, lang).join("\n")), report);
+            if let Some(protocol) = protocol {
+                let area = Rect::new(
+                    demo.x + demo.width.saturating_sub(columns) / 2,
+                    demo.y + demo.height.saturating_sub(rows) / 2,
+                    columns.min(demo.width),
+                    rows.min(demo.height),
+                );
+                place_image(frame.buffer_mut(), protocol, area);
+            } else {
+                let message = format!("{} ({})", Msg::GraphicsUnavailable.text(lang), detected.result.reason.text(lang));
+                frame.render_widget(Paragraph::new(message).alignment(Alignment::Center), demo);
+            }
+            frame.render_widget(Paragraph::new(Msg::GraphicsDemoHint.text(lang)).alignment(Alignment::Center), hint);
+        })?;
+        if let Event::Key(key) = event::read()?
+            && key.kind == KeyEventKind::Press
+        {
+            return Ok(());
+        }
+    }
+}
+
+fn graphics_report_lines(detected: &graphics::RuntimeDetection, lang: Lang) -> Vec<String> {
+    let cell = detected
+        .result
+        .cell_pixels
+        .map_or_else(|| "-".to_owned(), |value| format!("{}x{} px", value.width, value.height));
+    vec![
+        format!("{}: {}", Msg::GraphicsModeLabel.text(lang), detected.result.mode),
+        format!("{}: {cell}", Msg::GraphicsCellPixelsLabel.text(lang)),
+        format!("{}: {}", Msg::GraphicsReasonLabel.text(lang), detected.result.reason.text(lang)),
+    ]
+}
+
+fn print_graphics_report(detected: &graphics::RuntimeDetection, lang: Lang) {
+    for line in graphics_report_lines(detected, lang) {
+        println!("{line}");
+    }
+    let present = Msg::Yes.text(lang);
+    let absent = Msg::No.text(lang);
+    println!("TERM: {}", detected.environment.term.as_deref().unwrap_or("-"));
+    println!("TERM_PROGRAM: {}", detected.environment.term_program.as_deref().unwrap_or("-"));
+    println!("tmux: {}", if detected.environment.in_tmux { present } else { absent });
+    println!("screen: {}", if detected.environment.in_screen { present } else { absent });
+    println!("SSH: {}", if detected.environment.ssh { present } else { absent });
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::{CommandFactory, Parser};
+
+    use super::*;
+
+    #[test]
+    fn graphics_defaults_to_auto() {
+        let cli = Cli::try_parse_from(["rs-gomoku"]).unwrap();
+        assert_eq!(cli.graphics, GraphicsPreference::Auto);
+        assert!(cli.command.is_none());
+    }
+
+    #[test]
+    fn graphics_help_lists_the_values_without_descriptions() {
+        let help = Cli::command().render_help().to_string();
+        assert!(help.contains("[possible values: auto, kitty, sixel, iterm2, off]"), "{help}");
+    }
+
+    #[test]
+    fn graphics_is_global_for_normal_replay_and_diagnostics() {
+        let normal = Cli::try_parse_from(["rs-gomoku", "--graphics", "kitty"]).unwrap();
+        assert_eq!(normal.graphics, GraphicsPreference::Kitty);
+
+        let replay = Cli::try_parse_from(["rs-gomoku", "replay", "game.gmkrec", "--graphics", "off"]).unwrap();
+        assert_eq!(replay.graphics, GraphicsPreference::Off);
+
+        let diagnostics = Cli::try_parse_from(["rs-gomoku", "graphics", "--graphics", "sixel", "--lang", "ja"]).unwrap();
+        assert_eq!(diagnostics.graphics, GraphicsPreference::Sixel);
+        assert_eq!(diagnostics.lang, Lang::Ja);
+        assert!(matches!(diagnostics.command, Some(Command::Graphics)));
+
+        assert!(Cli::try_parse_from(["rs-gomoku", "--graphics", "halfblocks"]).is_err());
+    }
 }

@@ -158,10 +158,10 @@ fn canonical_text_round_trips_and_game_at_reconstructs_every_ply() {
 #[test]
 fn parses_all_example_records_and_preserves_standard_overline() {
     let examples = [
-        include_str!("../examples/records/black-wins-15.gmkrec"),
-        include_str!("../examples/records/small-9.gmkrec"),
-        include_str!("../examples/records/overline-standard.gmkrec"),
-        include_str!("../examples/records/unfinished.gmkrec"),
+        include_str!("../../examples/records/black-wins-15.gmkrec"),
+        include_str!("../../examples/records/small-9.gmkrec"),
+        include_str!("../../examples/records/overline-standard.gmkrec"),
+        include_str!("../../examples/records/unfinished.gmkrec"),
     ];
     let records = examples.map(|text| parse(text).unwrap());
     assert!(matches!(

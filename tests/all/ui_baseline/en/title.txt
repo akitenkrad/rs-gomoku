@@ -1,0 +1,27 @@
+                                                                                          
+                                                                                          
+                                         ● ○ ● ○ ●                                        
+                                         rs-gomoku                                        
+                      Gomoku in your terminal — play, analyse, replay                     
+                                                                                          
+                                                                                          
+                                                                                          
+                ╭ Settings ──────────────────────────────────────────────╮                
+                │                                                        │                
+                │   Enter   Start game                                   │                
+                │   d   Difficulty  Normal                               │                
+                │   f   First playerYou (Black)                          │                
+                │   r   Rule        Freestyle                            │                
+                │   z   Board size  15x15                                │                
+                │   l   Language    English                              │                
+                │   q   Quit                                             │                
+                │                                                        │                
+                ╰────────────────────────────────────────────────────────╯                
+                                                                                          
+                               Press Enter / Space to start                               
+                                                                                          
+                                                                                          
+                                                                                          
+                                                                                          
+                                                                                          
+                                                                                          

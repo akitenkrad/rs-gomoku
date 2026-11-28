@@ -20,6 +20,7 @@ The board size and rule come from the record.
 | `--exit-on-end` | Exit three seconds after reaching a finished record's end |
 | `--print` | Print the moves and the final board as text instead of starting the TUI |
 | `--lang <LANG>` | Display language: `en` (default) or `ja`. Also applies to `--print` |
+| `--graphics <MODE>` | Terminal image protocol: `auto` (default), `kitty`, `sixel`, `iterm2` or `off` (see [terminal images](gameplay.md#terminal-images)). Ignored by `--print`, which never queries the terminal |
 
 If the file cannot be read or contains an error, rs-gomoku prints the problem (with its line number) to standard error and exits with status 1 before the TUI starts.
 
@@ -123,9 +124,9 @@ With [VHS](https://github.com/charmbracelet/vhs), a tape file such as:
 Output gomoku.gif
 Set Width 1400
 Set Height 800
-Type "rs-gomoku replay game.gmkrec --interval 1000 --exit-on-end"
+Type "rs-gomoku replay game.gmkrec --interval 1000 --exit-on-end --graphics off"
 Enter
 Sleep 30s
 ```
 
-`--exit-on-end` leaves the final board and result on screen for three seconds and then quits, so the recording ends cleanly. Use `--paused` instead if you want to step through the game by hand while recording.
+`--exit-on-end` leaves the final board and result on screen for three seconds and then quits, so the recording ends cleanly. With VHS, always pass `--graphics off`: VHS answers the image query as a Sixel terminal, but images do not appear in its recordings. Use `--paused` instead if you want to step through the game by hand while recording.
